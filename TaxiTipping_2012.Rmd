@@ -14,6 +14,11 @@ library(purrr)
 library(lubridate)
 library(ggplot2)
 library(car)      # for VIF
+
+## Formatting helpers for inline numbers in the write-up, so every number in
+## the text is computed from the code output instead of typed by hand.
+pct  <- function(x, d = 1) sprintf(paste0("%.", d, "f%%"), 100 * x)
+pval <- function(p) format.pval(p, eps = 2.2e-16, digits = 3)
 ```
 
 ## Project Overview
@@ -188,8 +193,9 @@ taxi_clean <- taxi_clean |>
       RatecodeID == 3 ~ "Newark",
       RatecodeID == 4 ~ "Nassau/Westchester",
       RatecodeID == 5 ~ "Negotiated",
-      TRUE ~ NA_character_   # drops group ride (n=8) and code 99 (n=75):
-                              # both too small to support a reliable comparison
+      TRUE ~ NA_character_   # drops group ride (code 6) and code 99: both are
+                              # tiny (see the RatecodeID table below), too small
+                              # to support a reliable comparison
     ),
     distance_bin       = cut(
       trip_distance,
@@ -237,11 +243,21 @@ cat("\n--- Correlation matrix ---\n")
 print(round(cor(num_vars, use = "complete.obs"), 2))
 ```
 
+```{r passenger-anova}
+anova_passenger <- aov(tip_percentage ~ factor(passenger_count), data = taxi_clean)
+summary(anova_passenger)
+
+## Effect size: share of the variance in tip_percentage explained by passenger_count
+ss_passenger     <- summary(anova_passenger)[[1]][["Sum Sq"]]
+eta_sq_passenger <- ss_passenger[1] / sum(ss_passenger)
+eta_sq_passenger
+```
+
 **Angle explored but not selected as a core insight:** passenger count.
 An ANOVA (`aov(tip_percentage ~ factor(passenger_count))`) came back
-statistically significant (p < 2e-16), but the effect size was
-negligible — passenger count explained roughly 0.03% of the variance in
-tip percentage (eta-squared ≈ 0.0003). With ~2 million rows, almost any
+statistically significant (p `r pval(summary(anova_passenger)[[1]][["Pr(>F)"]][1])`), but the effect size was
+negligible — passenger count explained roughly `r sprintf("%.2f%%", 100 * eta_sq_passenger)` of the variance in
+tip percentage (eta-squared ≈ `r sprintf("%.4f", eta_sq_passenger)`). With ~2 million rows, almost any
 difference clears a significance threshold whether or not it's practically
 meaningful, so this angle was explored and reported here for completeness
 but not developed into a full insight.
@@ -251,22 +267,29 @@ but not developed into a full insight.
 ## Insight 1: Weekday vs. Weekend Tipping
 
 ```{r insight-1}
-taxi_clean |>
+insight1_summary <- taxi_clean |>
   group_by(is_weekend) |>
   summarise(n = n(), mean_tip_pct = mean(tip_percentage), median_tip_pct = median(tip_percentage))
+insight1_summary
 
 ggplot(taxi_clean, aes(x = is_weekend, y = tip_percentage)) +
   geom_boxplot(outlier.alpha = 0.1) +
   coord_cartesian(ylim = c(0, 0.5)) +
   labs(title = "Insight 1: Tip Percentage, Weekday vs. Weekend", x = "Weekend?", y = "Tip % of Fare")
 
-t.test(tip_percentage ~ is_weekend, data = taxi_clean)
+t_test_weekend <- t.test(tip_percentage ~ is_weekend, data = taxi_clean)
+t_test_weekend
+
+## values used in the interpretation below
+weekday_pct <- insight1_summary$mean_tip_pct[!insight1_summary$is_weekend]
+weekend_pct <- insight1_summary$mean_tip_pct[insight1_summary$is_weekend]
 ```
 
-**Interpretation:** Weekday lunch-hour trips tip an average of 21.8% of
-the fare vs. 19.9% on weekends — a ~1.9 percentage point gap (Welch
-t = 104.3, p < 2.2e-16) that's both statistically and practically
-significant. This plausibly reflects a difference in rider composition:
+**Interpretation:** Weekday lunch-hour trips tip an average of `r pct(weekday_pct, 2)` of
+the fare vs. `r pct(weekend_pct, 2)` on weekends — a `r sprintf("%.2f", 100 * (weekday_pct - weekend_pct))` percentage point gap (Welch
+t = `r sprintf("%.1f", t_test_weekend$statistic)`, p `r pval(t_test_weekend$p.value)`). With ~2 million trips the gap is
+statistically certain, but it is small in practical terms: well under one
+percentage point. The direction plausibly reflects a difference in rider composition:
 weekday lunch trips skew toward business/commuter travel (potentially
 expensed, less price-sensitive), while weekend midday trips are more
 likely casual, personal travel.
@@ -274,17 +297,19 @@ likely casual, personal travel.
 ## Insight 2: Tipping by Rate Type
 
 ```{r insight-2}
-taxi_clean |>
+insight2_summary <- taxi_clean |>
   filter(!is.na(rate_group)) |>
   group_by(rate_group) |>
   summarise(n = n(), mean_tip_pct = mean(tip_percentage), median_tip_pct = median(tip_percentage))
+insight2_summary
 
 ggplot(taxi_clean |> filter(!is.na(rate_group)), aes(x = rate_group, y = tip_percentage)) +
   geom_boxplot(outlier.alpha = 0.1) +
   coord_cartesian(ylim = c(0, 0.5)) +
   labs(title = "Insight 2: Tip Percentage by Rate Type", x = "Rate Type", y = "Tip % of Fare")
 
-kruskal.test(tip_percentage ~ rate_group, data = taxi_clean |> filter(!is.na(rate_group)))
+kw_rate <- kruskal.test(tip_percentage ~ rate_group, data = taxi_clean |> filter(!is.na(rate_group)))
+kw_rate
 
 ## Post-hoc, since Kruskal-Wallis only tells us the groups differ
 ## somewhere, not which specific pairs:
@@ -293,26 +318,32 @@ pairwise.wilcox.test(
   g = taxi_clean$rate_group[!is.na(taxi_clean$rate_group)],
   p.adjust.method = "BH"
 )
+
+## values used in the interpretation below
+rate_mean   <- function(g) insight2_summary$mean_tip_pct[insight2_summary$rate_group == g]
+rate_median <- function(g) insight2_summary$median_tip_pct[insight2_summary$rate_group == g]
+rate_gap    <- rate_mean("Standard") - rate_mean("Negotiated")
 ```
 
-**Interpretation:** Standard metered trips tip highest (21.4% mean /
-21.8% median), while negotiated-fare trips tip markedly lower (15.0% /
-17.6%) — roughly a 6-point, ~28% relative gap. JFK (18.9%/20%), Newark
-(19.7%/20.3%), and Nassau/Westchester (20.7%/21.3%) fall in between, closer
+**Interpretation:** Standard metered trips tip at the top of the range (`r pct(rate_mean("Standard"))` mean /
+`r pct(rate_median("Standard"))` median), while negotiated-fare trips tip markedly lower (`r pct(rate_mean("Negotiated"))` /
+`r pct(rate_median("Negotiated"))`) — roughly a `r sprintf("%.1f", 100 * rate_gap)`-point, ~`r sprintf("%.0f%%", 100 * rate_gap / rate_mean("Standard"))` relative gap. JFK (`r pct(rate_mean("JFK"))`/`r pct(rate_median("JFK"))`), Newark
+(`r pct(rate_mean("Newark"))`/`r pct(rate_median("Newark"))`), and Nassau/Westchester (`r pct(rate_mean("Nassau/Westchester"))`/`r pct(rate_median("Nassau/Westchester"))`) fall in between, closer
 to Standard. Kruskal-Wallis (not ANOVA, since `tip_percentage` is
 right-skewed with a floor at zero) confirms the groups differ
-(χ² = 5459.4, df = 4, p < 2.2e-16). This suggests the ~20% tipping norm is
+(χ² = `r sprintf("%.1f", kw_rate$statistic)`, df = `r kw_rate$parameter`, p `r pval(kw_rate$p.value)`). This suggests the ~20% tipping norm is
 anchored to the meter itself — negotiated fares have no meter to anchor to,
-so that norm breaks down. Group ride (n=8) and rate code 99 (n=75) were
+so that norm breaks down. Group ride (n = `r sum(taxi_clean$RatecodeID == 6)`) and rate code 99 (n = `r sum(taxi_clean$RatecodeID == 99)`) were
 excluded from this comparison; both are far too small a sample to support
 a reliable conclusion.
 
 ## Insight 3: Trip Distance and the Minimum-Tip-Floor Effect
 
 ```{r insight-3}
-taxi_clean |>
+insight3_summary <- taxi_clean |>
   group_by(distance_bin) |>
   summarise(n = n(), mean_tip_pct = mean(tip_percentage), median_tip_pct = median(tip_percentage))
+insight3_summary
 
 ggplot(taxi_clean, aes(x = distance_bin, y = tip_percentage)) +
   geom_boxplot(outlier.alpha = 0.05) +
@@ -325,13 +356,19 @@ ggplot(taxi_clean |> filter(trip_distance <= 5), aes(x = tip_amount)) +
   facet_wrap(~ distance_bin) +
   labs(title = "Supporting evidence: Tip Amount for Short Trips", x = "Tip ($)", y = "Count")
 
-cor.test(taxi_clean$trip_distance, taxi_clean$tip_percentage, method = "spearman")
+spearman_distance <- cor.test(taxi_clean$trip_distance, taxi_clean$tip_percentage,
+                              method = "spearman", exact = FALSE)
+spearman_distance
+
+## values used in the interpretation below
+bin_pct  <- function(b) insight3_summary$mean_tip_pct[insight3_summary$distance_bin == b]
+plateau  <- insight3_summary$mean_tip_pct[insight3_summary$distance_bin %in% c("5-10mi", "10-20mi", "20mi+")]
 ```
 
-**Interpretation:** Tip percentage starts high on very short trips (25.1%
-under 1 mile), drops sharply through the 3-5 mile range (18.9%), then
-plateaus rather than continuing to decline (19.1%-19.8% from 5 miles out
-to 20+ miles). This non-monotonic shape (not a smooth decline across the
+**Interpretation:** Tip percentage starts high on very short trips (`r pct(bin_pct("0-1mi"))`
+under 1 mile), drops sharply through the 3-5 mile range (`r pct(bin_pct("3-5mi"))`), then
+plateaus rather than continuing to decline (`r pct(min(plateau))`-`r pct(max(plateau))` from 5 miles out
+to 20+ miles; Spearman ρ = `r sprintf("%.3f", spearman_distance$estimate)`). This non-monotonic shape (not a smooth decline across the
 full range) is consistent with a "minimum tip floor" effect: on a cheap,
 short trip, a rider tipping a flat/round dollar amount registers a high
 percentage purely because the fare itself is small; once fares are large
@@ -364,7 +401,7 @@ print(cor(taxi_clean$trip_distance, taxi_clean$fare_amount))
 ### Step 13 — Fit the model
 
 ```{r fit-model}
-## rate_group is NA for the Group-ride (n=8) and code-99 (n=75) categories
+## rate_group is NA for the Group-ride (code 6) and code-99 categories
 ## we already excluded from the Insight 2 analysis as too small to
 ## support — drop them here too, once, so the train/test split and the
 ## model never see an NA predictor (this is what was silently producing
