@@ -1,0 +1,172 @@
+/* ------------------------------------------------------------------
+   Midday Tips — NYC Yellow Taxi 2012
+   Palette (from the cab itself):
+     asphalt   #23272E  meter housing / nav
+     medallion #F5B700  the yellow — used sparingly, as a marker
+     led       #FF4D3A  the red digits of a 2012 taxi meter
+     ink       #1D4E89  primary data series
+     slate     #6B7480  secondary series, muted text
+     curb      #ECEEF0  page background
+------------------------------------------------------------------- */
+
+@font-face {
+  font-family: "DSEG7";
+  src: url("https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --asphalt: #23272E;
+  --asphalt-2: #2F343C;
+  --medallion: #F5B700;
+  --led: #FF4D3A;
+  --ink: #1D4E89;
+  --slate: #6B7480;
+  --curb: #ECEEF0;
+  --rule: #D5D9DE;
+  --paper: #FFFFFF;
+  --text: #1E2228;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "Public Sans", system-ui, sans-serif;
+  --mono: "DM Mono", ui-monospace, monospace;
+}
+
+body { background: var(--curb); color: var(--text); font-family: var(--body); }
+
+/* ---------- navbar ---------- */
+.navbar { background: var(--asphalt) !important; border-bottom: 4px solid var(--medallion); }
+.navbar .navbar-brand { font-family: var(--display); font-weight: 600; letter-spacing: .02em;
+  font-size: 1.35rem; color: #fff !important; text-transform: uppercase; }
+.navbar .navbar-brand .brand-sub { color: var(--medallion); font-weight: 500; margin-left: .5rem; }
+.navbar .nav-link { font-family: var(--display); text-transform: uppercase; letter-spacing: .06em;
+  font-size: 1.02rem; color: #C9CED6 !important; }
+.navbar .nav-link.active, .navbar .nav-link:hover { color: #fff !important; }
+.navbar .nav-link.active { box-shadow: inset 0 -3px 0 var(--medallion); }
+
+/* ---------- type ---------- */
+h1, h2, h3, h4, .display { font-family: var(--display); font-weight: 600; letter-spacing: .01em; }
+.eyebrow { font-family: var(--mono); font-size: .74rem; text-transform: uppercase;
+  letter-spacing: .12em; color: var(--slate); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--slate); }
+.small-note { font-size: .82rem; color: var(--slate); }
+
+.card { border: 1px solid var(--rule); border-radius: 6px; box-shadow: none; }
+.card-header { background: var(--paper); font-family: var(--display); font-size: 1.15rem;
+  text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--rule); }
+
+/* ---------- hero ---------- */
+.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 2.5rem; align-items: center; padding: 1.6rem 0 1.2rem; }
+.hero h1 { font-size: clamp(2.6rem, 5.4vw, 4.6rem); line-height: .95; text-transform: uppercase;
+  margin: .35rem 0 1rem; }
+.hero h1 em { font-style: normal; background: linear-gradient(transparent 62%, var(--medallion) 62%); }
+.hero p.lede { font-size: 1.08rem; max-width: 38rem; }
+@media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
+
+/* ---------- the taxi meter (signature) ---------- */
+.meter { background: linear-gradient(180deg, var(--asphalt-2), var(--asphalt));
+  border-radius: 10px; padding: 1.1rem 1.25rem 1rem; color: #AEB4BD;
+  box-shadow: inset 0 0 0 1px #3B414B, 0 10px 24px rgba(20, 24, 30, .25); }
+.meter-top { display: flex; justify-content: space-between; align-items: center;
+  font-family: var(--mono); font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; }
+.meter-top .flag { background: var(--medallion); color: var(--asphalt); padding: .1rem .45rem;
+  border-radius: 2px; font-weight: 600; }
+.meter-windows { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: .6rem; margin-top: .8rem; }
+.meter-window { background: #120D0D; border-radius: 4px; padding: .55rem .6rem .45rem;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.7); }
+.meter-window .lbl { font-family: var(--mono); font-size: .62rem; letter-spacing: .14em;
+  text-transform: uppercase; color: #8A9099; }
+.led { font-family: "DSEG7", var(--mono); color: var(--led); text-align: right;
+  font-size: clamp(1.4rem, 2.6vw, 2.1rem); line-height: 1.15;
+  text-shadow: 0 0 6px rgba(255, 77, 58, .55); white-space: nowrap; }
+.led .ghost { position: absolute; }
+.meter-window.big .led { font-size: clamp(2.4rem, 5vw, 3.6rem); }
+.meter-foot { margin-top: .7rem; font-family: var(--mono); font-size: .7rem; color: #8A9099;
+  letter-spacing: .06em; }
+@media (prefers-reduced-motion: no-preference) {
+  .led.tick { animation: tick .35s steps(3); }
+  @keyframes tick { 0% { opacity: .25; } 100% { opacity: 1; } }
+}
+
+/* ---------- finding rows on overview ---------- */
+.finding { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1.2rem;
+  padding: 1rem 0; border-top: 1px solid var(--rule); }
+.finding .tag { font-family: var(--display); text-transform: uppercase; font-size: 1.05rem;
+  letter-spacing: .05em; color: var(--slate); }
+.finding .tag b { display: block; color: var(--text); font-size: 2rem; line-height: 1; font-weight: 600; }
+.finding h3 { font-size: 1.45rem; margin: 0 0 .3rem; }
+@media (max-width: 700px) { .finding { grid-template-columns: 1fr; } }
+
+/* ---------- stat strip ---------- */
+.stat-strip { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--rule);
+  border-radius: 6px; background: var(--paper); }
+.stat-strip > div { flex: 1 1 9rem; padding: .7rem .9rem; border-right: 1px solid var(--rule); }
+.stat-strip > div:last-child { border-right: 0; }
+.stat-strip .v { font-family: var(--mono); font-size: 1.35rem; font-weight: 500; }
+.stat-strip .v.pass { color: #1B7F4B; }
+.stat-strip .k { font-size: .78rem; color: var(--slate); }
+
+.callout { border-left: 4px solid var(--medallion); background: var(--paper);
+  padding: .75rem 1rem; border-radius: 0 6px 6px 0; font-size: .95rem; }
+
+/* ---------- Ask the analysis ---------- */
+.ask-box textarea { font-size: 1.05rem; border-radius: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .3rem 0 .6rem; }
+.chip { text-align: left; border: 1px solid var(--rule); background: var(--paper); border-radius: 999px;
+  padding: .28rem .8rem; font-size: .86rem; color: var(--text); }
+.chip:hover { border-color: var(--ink); color: var(--ink); }
+.chip:focus-visible, .btn:focus-visible { outline: 3px solid var(--medallion); outline-offset: 2px; }
+.btn-ask { background: var(--asphalt); color: #fff; font-family: var(--display);
+  text-transform: uppercase; letter-spacing: .08em; font-size: 1.05rem; border: 0; }
+.btn-ask:hover { background: var(--ink); color: #fff; }
+
+.qa { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px;
+  margin-bottom: 1rem; overflow: hidden; }
+.qa .q { padding: .7rem 1rem; background: #F6F7F8; border-bottom: 1px solid var(--rule);
+  font-weight: 600; display: flex; justify-content: space-between; gap: 1rem; }
+.qa .a { padding: .9rem 1rem .4rem; font-size: 1rem; line-height: 1.55; }
+.qa .meta { font-family: var(--mono); font-size: .72rem; color: var(--slate); white-space: nowrap; }
+.badge-mode { font-family: var(--mono); font-size: .68rem; text-transform: uppercase;
+  letter-spacing: .08em; padding: .15rem .45rem; border-radius: 3px; }
+.badge-llm { background: var(--asphalt); color: var(--medallion); }
+.badge-ret { background: #E3E6EA; color: var(--asphalt); }
+.src { border-top: 1px dashed var(--rule); padding: .55rem 1rem; font-size: .86rem; }
+.src .fn { font-family: var(--mono); font-size: .76rem; color: var(--ink); }
+.simbar { display: inline-block; height: 6px; background: var(--ink); border-radius: 3px;
+  vertical-align: middle; margin: 0 .4rem; }
+.src details summary { cursor: pointer; }
+
+.empty-state { border: 1px dashed var(--rule); border-radius: 6px; padding: 1.4rem;
+  color: var(--slate); background: var(--paper); }
+
+/* ---------- eval tiles ---------- */
+.metric-tile { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px;
+  padding: .9rem 1rem; height: 100%; }
+.metric-tile .v { font-family: var(--mono); font-size: 2rem; line-height: 1.1; }
+.metric-tile .stage { font-family: var(--mono); font-size: .66rem; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--slate); }
+.metric-tile .name { font-family: var(--display); text-transform: uppercase; font-size: 1.1rem;
+  letter-spacing: .03em; }
+.metric-tile p { font-size: .83rem; color: var(--slate); margin: .3rem 0 0; }
+
+.bslib-sidebar-layout > .sidebar { background: var(--paper); }
+.form-label, .control-label { font-weight: 600; font-size: .88rem; }
+
+/* ---------- plain-language notes under charts ---------- */
+.insight-title { font-size: clamp(1.6rem, 2.6vw, 2.2rem); text-transform: uppercase; margin: .4rem 0 1rem; }
+.note-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+.note { background: var(--paper); border: 1px solid var(--rule); border-left: 4px solid var(--medallion);
+  border-radius: 0 6px 6px 0; padding: .8rem 1rem; }
+.note p { margin: 0; font-size: .98rem; line-height: 1.55; }
+.note-k { font-family: var(--mono); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--slate); margin-bottom: .3rem; }
+.note-grid .note:first-child { border-left-color: var(--rule); }
+
+.chip-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .4rem 1.2rem; margin: .4rem 0 1rem; }
+.chip-group .chips { margin: .2rem 0 0; }
+.grounded { margin: 0 1rem .7rem; font-family: var(--mono); font-size: .74rem; letter-spacing: .02em;
+  padding: .3rem .55rem; border-radius: 3px; display: inline-block; }
+.grounded.ok { background: #E6F2EB; color: #1B6B40; }
+.grounded.warn { background: #FDECEA; color: #A8281C; }

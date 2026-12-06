@@ -1,0 +1,9 @@
+# About this dashboard and the Ask the Analysis feature
+
+The dashboard has four pages. Overview shows the headline numbers and a one-line version of each insight. Insights has one tab per insight with simple labeled charts and plain-English notes, plus an Explore tab where you filter trips by day type, rate type, distance and month and compare them with all trips. Model shows test-set accuracy, what moves the predicted tip, the assumption checks, and a Tip Meter that predicts the tip for a trip you describe. Ask the Analysis is a natural language question box.
+
+The Ask the Analysis feature uses Retrieval-Augmented Generation (RAG), following the pipeline built in the Unit 12 notebook. It reads the project knowledge base documents, splits them into chunks of about 100 words at sentence boundaries, turns every chunk into embedding vectors, and stores them in flat L2 (nearest-neighbor) indexes.
+Search is hybrid: each chunk has a TF-IDF embedding (exact word matching) and an all-MiniLM-L6-v2 embedding (meaning, the same model used in the Unit 12 notebook), and the two similarity scores are averaged 50/50. In testing, the hybrid matched TF-IDF on questions worded like the report (Hit Rate at 3 of 100%) and beat both single methods on reworded questions.
+When you ask a question, the question is embedded the same way and the 3 closest chunks are retrieved. A local Llama 3.1 8B model, run through Ollama on the laptop, writes an answer using only those chunks and cites them.
+If the language model is not running, the app falls back to returning the retrieved passages and their sources, just like Part 1 of the class notebook.
+The RAG feature is evaluated in the project code (02_evaluate_rag.R) with retrieval Hit Rate at 3, Mean Reciprocal Rank, answer key-fact recall, a numeric faithfulness score, an out-of-scope refusal rate, and response time.
